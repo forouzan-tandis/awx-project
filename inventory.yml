@@ -1,0 +1,7 @@
+all:
+  children:
+    managed_hosts:
+      hosts:
+        awx-kind-host:
+          ansible_host: 10.0.10.236
+          ansible_user: root
