@@ -1,6 +1,6 @@
 ---
 - name: Inspect pilot before installation
-  hosts: managed_vms
+  hosts: all
   gather_facts: false
   any_errors_fatal: true
   pre_tasks:
