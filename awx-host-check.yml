@@ -1,0 +1,71 @@
+---
+- name: Inspect managed host and AWX
+  hosts: all
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Check SSH connectivity
+      ansible.builtin.ping:
+
+    - name: Show host identity
+      ansible.builtin.debug:
+        msg:
+          - "Hostname: {{ ansible_hostname }}"
+          - "FQDN: {{ ansible_fqdn }}"
+          - "Operating system: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+          - "Kernel: {{ ansible_kernel }}"
+          - "CPU cores: {{ ansible_processor_vcpus }}"
+          - "Memory: {{ ansible_memtotal_mb }} MB"
+
+    - name: Check root filesystem
+      ansible.builtin.command:
+        cmd: df -h /
+      register: root_disk
+      changed_when: false
+
+    - name: Show root filesystem usage
+      ansible.builtin.debug:
+        var: root_disk.stdout_lines
+
+    - name: Check whether kubectl exists
+      ansible.builtin.command:
+        cmd: command -v kubectl
+      register: kubectl_check
+      changed_when: false
+      failed_when: false
+
+    - name: Show kubectl status
+      ansible.builtin.debug:
+        msg: >-
+          {{
+            'kubectl found at ' + kubectl_check.stdout
+            if kubectl_check.rc == 0
+            else 'kubectl is not installed or is not in PATH'
+          }}
+
+    - name: Check AWX Pods
+      ansible.builtin.command:
+        cmd: kubectl -n awx get pods
+      register: awx_pods
+      changed_when: false
+      failed_when: false
+      when: kubectl_check.rc == 0
+
+    - name: Show AWX Pods
+      ansible.builtin.debug:
+        var: awx_pods.stdout_lines
+      when: kubectl_check.rc == 0
+
+    - name: Check AWX custom resource
+      ansible.builtin.command:
+        cmd: kubectl -n awx get awx awx
+      register: awx_resource
+      changed_when: false
+      failed_when: false
+      when: kubectl_check.rc == 0
+
+    - name: Show AWX custom resource
+      ansible.builtin.debug:
+        var: awx_resource.stdout_lines
+      when: kubectl_check.rc == 0
