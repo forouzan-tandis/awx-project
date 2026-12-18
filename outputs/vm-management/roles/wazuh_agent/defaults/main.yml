@@ -1,0 +1,8 @@
+---
+wazuh_agent_version: '4.14.10-1'
+wazuh_manager_address: 86.104.40.17
+wazuh_enrollment_address: 86.104.40.219
+wazuh_agent_name: '{{ inventory_hostname }}'
+wazuh_agent_group: default
+wazuh_enrollment_password: "{{ lookup('ansible.builtin.env', 'WAZUH_ENROLLMENT_PASSWORD') }}"
+

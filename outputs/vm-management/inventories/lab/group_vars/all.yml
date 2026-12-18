@@ -1,0 +1,8 @@
+---
+# Replace with the existing SSH user provisioned by your cloud template.
+ansible_user: ubuntu
+expected_ubuntu_version: '26.04'
+vm_requirements_packages:
+  - ca-certificates
+  - python3-apt
+

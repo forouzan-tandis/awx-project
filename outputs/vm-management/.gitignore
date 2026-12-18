@@ -1,0 +1,7 @@
+.venv/
+*.retry
+.vault-password*
+*.pem
+*.key
+inventories/**/host_vars/
+

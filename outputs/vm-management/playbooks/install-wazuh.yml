@@ -1,0 +1,13 @@
+---
+- name: Inspect destination
+  ansible.builtin.import_playbook: inspect-vm.yml
+
+- name: Install and configure Wazuh 4.x agent
+  hosts: managed_vms
+  become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  roles:
+    - wazuh_agent
+

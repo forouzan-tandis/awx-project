@@ -1,0 +1,62 @@
+---
+- name: Inspect pilot before installation
+  hosts: managed_vms
+  gather_facts: false
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Require explicit single-host selection
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - ansible_play_hosts_all | length == 1
+  tasks:
+    - name: Read operating system and hardware facts
+      ansible.builtin.setup:
+    - name: Require Ubuntu with systemd
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.service_mgr == 'systemd'
+    - name: Verify sudo
+      become: true
+      ansible.builtin.command:
+        argv: [id, -u]
+      register: sudo_check
+      changed_when: false
+      failed_when: sudo_check.stdout != '0'
+    - name: Gather installed package information
+      ansible.builtin.package_facts:
+        manager: auto
+    - name: Gather service information
+      ansible.builtin.service_facts:
+    - name: Report target summary
+      ansible.builtin.debug:
+        msg:
+          os: '{{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}'
+          architecture: '{{ ansible_facts.architecture }}'
+          docker_ce: "{{ ansible_facts.packages.get('docker-ce', []) }}"
+          docker_ubuntu: "{{ ansible_facts.packages.get('docker.io', []) }}"
+          wazuh: "{{ ansible_facts.packages.get('wazuh-agent', []) }}"
+          auditd: "{{ ansible_facts.services.get('auditd.service', {}) }}"
+          node_exporter: "{{ ansible_facts.services.get('prometheus-node-exporter.service', {}) }}"
+    - name: Inspect existing containers if Docker is installed
+      become: true
+      ansible.builtin.command:
+        argv: [docker, ps, --all, --format, '{{ "{{.Names}} {{.Status}}" }}']
+      register: container_status
+      changed_when: false
+      failed_when: false
+      when: "'docker-ce' in ansible_facts.packages or 'docker.io' in ansible_facts.packages"
+    - name: Report Docker inspection result
+      ansible.builtin.debug:
+        msg: '{{ container_status.stdout | default(container_status.msg | default("Docker not installed")) }}'
+    - name: Inspect listening TCP ports
+      become: true
+      ansible.builtin.command:
+        argv: [ss, -lntp]
+      register: listening_ports
+      changed_when: false
+    - name: Report listening TCP ports
+      ansible.builtin.debug:
+        var: listening_ports.stdout_lines
+

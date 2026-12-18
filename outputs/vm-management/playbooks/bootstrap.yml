@@ -1,0 +1,14 @@
+---
+- name: Validate the target first
+  ansible.builtin.import_playbook: preflight.yml
+
+- name: Install initial VM requirements
+  hosts: managed_vms
+  become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+
+  roles:
+    - requirements
+

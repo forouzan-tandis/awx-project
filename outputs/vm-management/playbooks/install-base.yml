@@ -1,0 +1,38 @@
+---
+- name: Inspect target before installation
+  ansible.builtin.import_playbook: inspect-vm.yml
+
+- name: Install audit daemon and curl
+  hosts: managed_vms
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Install base packages without full OS upgrade
+      ansible.builtin.apt:
+        name:
+          - auditd
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 120
+    - name: Enable and start audit daemon
+      ansible.builtin.systemd_service:
+        name: auditd
+        enabled: true
+        state: started
+    - name: Verify audit daemon is active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, auditd]
+      changed_when: false
+    - name: Report audit kernel status
+      ansible.builtin.command:
+        argv: [auditctl, -s]
+      register: audit_status
+      changed_when: false
+    - name: Display audit status for review
+      ansible.builtin.debug:
+        var: audit_status.stdout_lines
+

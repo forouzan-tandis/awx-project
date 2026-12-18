@@ -1,0 +1,39 @@
+---
+- name: Check one newly provisioned VM
+  hosts: managed_vms
+  gather_facts: false
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Require an explicit single VM target
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - ansible_play_hosts_all | length == 1
+          - ansible_host is defined
+          - ansible_host != '192.0.2.10'
+        fail_msg: Replace the example IP and select one VM with --limit.
+
+  tasks:
+    - name: Gather VM facts
+      ansible.builtin.setup:
+
+    - name: Validate target operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version == expected_ubuntu_version
+        fail_msg: This initial project targets Ubuntu 26.04 only.
+
+    - name: Check privilege escalation without changing the VM
+      become: true
+      ansible.builtin.command:
+        argv: [id, -u]
+      register: effective_user
+      changed_when: false
+      failed_when: effective_user.stdout != '0'
+
+    - name: Report successful prerequisites
+      ansible.builtin.debug:
+        msg: 'SSH, Python, Ubuntu version and sudo verified for {{ inventory_hostname }}.'
+
