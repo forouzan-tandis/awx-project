@@ -1,0 +1,91 @@
+---
+- name: Install and verify auditd on one VM
+  hosts: managed_vms
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Require an explicit single-host selection
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - ansible_play_hosts_all | length == 1
+
+    - name: Require Ubuntu with systemd
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.service_mgr == 'systemd'
+
+  tasks:
+    - name: Refresh APT metadata
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 120
+
+    - name: Install auditd and curl without a full OS upgrade
+      ansible.builtin.apt:
+        name:
+          - auditd
+          - curl
+          - ca-certificates
+        state: present
+        install_recommends: true
+        lock_timeout: 120
+        update_cache: false
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+
+    - name: Refresh package facts after installation
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Verify auditd package is installed
+      ansible.builtin.assert:
+        that:
+          - "'auditd' in ansible_facts.packages"
+        fail_msg: auditd is not present after the apt task; inspect the AWX revision and APT output.
+
+    - name: Verify auditd systemd unit exists
+      ansible.builtin.stat:
+        path: /lib/systemd/system/auditd.service
+      register: auditd_unit
+
+    - name: Verify alternate auditd systemd unit path
+      ansible.builtin.stat:
+        path: /usr/lib/systemd/system/auditd.service
+      register: auditd_unit_usr
+
+    - name: Require an auditd systemd unit
+      ansible.builtin.assert:
+        that:
+          - auditd_unit.stat.exists or auditd_unit_usr.stat.exists
+        fail_msg: auditd is installed but auditd.service is missing.
+
+    - name: Enable and start auditd
+      ansible.builtin.systemd_service:
+        name: auditd.service
+        enabled: true
+        state: started
+
+    - name: Verify auditd is active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, auditd.service]
+      register: auditd_active
+      changed_when: false
+      failed_when: auditd_active.stdout | trim != 'active'
+
+    - name: Verify curl is installed
+      ansible.builtin.command:
+        argv: [curl, --version]
+      register: curl_version
+      changed_when: false
+
+    - name: Report installation result
+      ansible.builtin.debug:
+        msg:
+          auditd: '{{ auditd_active.stdout | trim }}'
+          curl: '{{ curl_version.stdout_lines[0] }}'
