@@ -51,6 +51,13 @@
     timeout: 30
   notify: Restart Wazuh agent after SCA policy change
 
+- name: Adapt requirements key for the Wazuh 4.x SCA parser
+  ansible.builtin.replace:
+    path: '{{ wazuh_sca_policy_dir }}/{{ wazuh_sca_policy_name }}'
+    regexp: '(?m)^requirements:\n(\s+)name:'
+    replace: 'requirements:\n\1title:'
+  notify: Restart Wazuh agent after SCA policy change
+
 - name: Verify downloaded policy is non-empty
   ansible.builtin.stat:
     path: '{{ wazuh_sca_policy_dir }}/{{ wazuh_sca_policy_name }}'
