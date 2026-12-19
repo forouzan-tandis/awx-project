@@ -1,0 +1,82 @@
+---
+- name: Require Ubuntu 26.04 for the pilot policy
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_version == '26.04'
+    fail_msg: This SCA role currently targets Ubuntu 26.04 only.
+
+- name: Require Wazuh ruleset directory
+  ansible.builtin.stat:
+    path: '{{ wazuh_sca_policy_dir }}'
+  register: sca_dir
+
+- name: Verify Wazuh ruleset directory exists
+  ansible.builtin.assert:
+    that:
+      - sca_dir.stat.isdir | default(false)
+    fail_msg: Wazuh Agent ruleset directory was not found.
+
+- name: Create a backup directory for existing SCA policy
+  ansible.builtin.file:
+    path: '{{ wazuh_sca_policy_dir }}/backup'
+    state: directory
+    owner: root
+    group: wazuh
+    mode: '0750'
+
+- name: Check whether Ubuntu 26.04 policy already exists
+  ansible.builtin.stat:
+    path: '{{ wazuh_sca_policy_dir }}/{{ wazuh_sca_policy_name }}'
+  register: current_policy
+
+- name: Backup existing Ubuntu 26.04 policy before replacement
+  ansible.builtin.copy:
+    src: '{{ wazuh_sca_policy_dir }}/{{ wazuh_sca_policy_name }}'
+    dest: '{{ wazuh_sca_policy_dir }}/backup/{{ wazuh_sca_policy_name }}.{{ ansible_date_time.iso8601_basic_short }}'
+    remote_src: true
+    owner: root
+    group: wazuh
+    mode: '0640'
+  when: current_policy.stat.exists
+
+- name: Download Ubuntu 26.04 SCA policy from the pinned pilot ref
+  ansible.builtin.get_url:
+    url: '{{ wazuh_sca_policy_url }}'
+    dest: '{{ wazuh_sca_policy_dir }}/{{ wazuh_sca_policy_name }}'
+    owner: root
+    group: wazuh
+    mode: '0640'
+    force: true
+    timeout: 30
+  notify: Restart Wazuh agent after SCA policy change
+
+- name: Verify downloaded policy is non-empty
+  ansible.builtin.stat:
+    path: '{{ wazuh_sca_policy_dir }}/{{ wazuh_sca_policy_name }}'
+  register: downloaded_policy
+
+- name: Require a non-empty policy file
+  ansible.builtin.assert:
+    that:
+      - downloaded_policy.stat.exists
+      - downloaded_policy.stat.size | int > 1000
+    fail_msg: The downloaded SCA policy is missing or unexpectedly small.
+
+- name: Apply pending Wazuh restart
+  ansible.builtin.meta: flush_handlers
+
+- name: Confirm policy is present after restart
+  ansible.builtin.command:
+    argv: [grep, -n, '^policy:', '{{ wazuh_sca_policy_dir }}/{{ wazuh_sca_policy_name }}']
+  register: policy_header
+  changed_when: false
+  failed_when: false
+
+- name: Report SCA policy source
+  ansible.builtin.debug:
+    msg:
+      policy: '{{ wazuh_sca_policy_name }}'
+      source: '{{ wazuh_sca_policy_url }}'
+      header: '{{ policy_header.stdout | default("policy header not found") }}'
+

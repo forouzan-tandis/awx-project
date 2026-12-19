@@ -1,0 +1,6 @@
+---
+- name: Restart Wazuh agent after SCA policy change
+  ansible.builtin.systemd_service:
+    name: wazuh-agent
+    state: restarted
+

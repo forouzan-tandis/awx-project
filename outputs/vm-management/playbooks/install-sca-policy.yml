@@ -1,0 +1,10 @@
+---
+- name: Install Ubuntu SCA policy on one Wazuh agent
+  hosts: managed_vms
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+  roles:
+    - sca_policy
+
