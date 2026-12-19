@@ -8,16 +8,11 @@
       - wazuh_manager_address | length > 0
       - wazuh_enrollment_address | length > 0
 
-- name: Check existing enrollment password file
-  ansible.builtin.stat:
-    path: /var/ossec/etc/authd.pass
-  register: existing_auth_password
-
-- name: Require enrollment password before making changes
+- name: Require enrollment password from the AWX secret credential
   ansible.builtin.assert:
     that:
-      - wazuh_enrollment_password | length > 0 or (existing_auth_password.stat.exists and existing_auth_password.stat.size | default(0) > 0)
-    fail_msg: Set WAZUH_ENROLLMENT_PASSWORD through an AWX secret credential or provision authd.pass securely first.
+      - wazuh_enrollment_password | length > 0
+    fail_msg: Attach the Wazuh enrollment secret Credential to this AWX Job Template.
   no_log: true
 
 - name: Check manager network endpoints from the VM
