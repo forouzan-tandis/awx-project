@@ -1,8 +1,0 @@
----
-# Use a reviewed commit SHA for production. main is used for this pilot only.
-wazuh_sca_git_ref: main
-wazuh_sca_policy_dir: /var/ossec/ruleset/sca
-wazuh_sca_policy_name: cis_ubuntu26-04.yml
-wazuh_sca_policy_url: >-
-  https://raw.githubusercontent.com/wazuh/wazuh/{{ wazuh_sca_git_ref }}/ruleset/sca/ubuntu/{{ wazuh_sca_policy_name }}
-
